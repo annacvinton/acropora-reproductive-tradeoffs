@@ -8,7 +8,7 @@
 # Analysis and figure code for publication
 #
 # This script reproduces all figures (Figures 2-5) from the manuscript.
-# Data file: acropora_cervicornis_monitoring_2018_2021.csv
+# Data file: acropora_cervicornis_monitoring_2018_2021_pub.csv
 #
 # Required packages: tidyverse, survival, survminer, ggplot2, cowplot, 
 #                    broom, forcats
@@ -54,7 +54,7 @@ theme_pub <- function() {
 #
 ################################################################################
 
-Data <- read.csv("acropora_cervicornis_monitoring_2018_2021.csv", 
+Data <- read.csv("acropora_cervicornis_monitoring_2018_2021_pub.csv", 
                  header = TRUE, sep = ",")
 
 # Identify corals of interest (those that either died or made it to T42)
