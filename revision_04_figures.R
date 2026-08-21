@@ -15,24 +15,28 @@
 ##     VERBATIM, then regenerated under SURFACE-AREA scaling (the revised
 ##     primary specification per responses R1.13/R2.15), with the
 ##     volume-scaling result retained as the sensitivity value.
-##   - Figure 3 (survival): NOT generated - gated on R1.4 (post-death
-##     break-record verification). See the gate message in section 5.
+##   - Figure 3 (survival): generated under the R1.4-settled coding
+##     (r14_survival.R; see R14_data_changelog.md and Table S19). Panel A
+##     REPLACED by the mixed-model break-type fixed effects (Wald CIs) and
+##     site conditional modes (95% percentile bootstrap intervals,
+##     surv_boot_cache.rds, seed 1, n 200; regenerated if absent, ~2 min);
+##     genotype in an annotation. Panels B-D are the original repo code
+##     VERBATIM, drawn from the corrected survival dataset.
 ##
 ## Inputs (repo root): acropora_cervicornis_monitoring_2018_2021_pub.csv,
 ##   Coral_data_analysis.R (panels are extracted from it verbatim), and
 ##   boot_cache.rds (200 colony-resample bootstrap of the breakage coxme;
-##   seed 1; produced by boot_and_table.R). If the cache is absent, set
-##   REGEN_BOOT=1 to rebuild it (~70 min single-core) - otherwise the
-##   script stops with instructions.
+##   seed 1; produced by boot_and_table.R, ~30 s). If the cache is absent
+##   the script stops with instructions.
 ##
 ## Environment: R 4.3.3, survival, coxme 2.2-22, lme4, dplyr, tidyr,
-##   ggplot2, broom, cowplot. Run: Rscript revision_04_figures.R (~2 min
-##   with cache). Outputs: Figure2_revised.png, Figure5_revised.png.
+##   ggplot2, broom, cowplot, survminer. Run: Rscript revision_04_figures.R (~2 min
+##   with cache). Outputs: Figure2_revised.png, Figure3_revised.png, Figure5_revised.png.
 ###############################################################################
 
 suppressMessages({
   library(dplyr); library(tidyr); library(survival); library(coxme)
-  library(ggplot2); library(broom); library(tibble)
+  library(ggplot2); library(broom); library(tibble); library(survminer)
   if (!requireNamespace("cowplot", quietly = TRUE))
     stop("cowplot required (apt r-cran-cowplot or install.packages)")
   library(cowplot)
@@ -90,36 +94,8 @@ cat(sprintf("  coxme: T0_TLE HR %.4f (%.4f-%.4f) p %.4f | genotype SD %.4f bound
 
 ## bootstrap cache (site/genotype conditional-mode intervals; seed 1, n 200)
 if (!file.exists("boot_cache.rds")) {
-  if (identical(Sys.getenv("REGEN_BOOT"), "1")) {
-    cat("  boot_cache.rds absent - regenerating (~70 min)...\n")
-    form_boot <- Surv(start_time, stop_time, event) ~ T0_TLE +
-      (1 | Genotype) + (1 | Site) + (1 | BootID)
-    set.seed(1); n_boot <- 200
-    ids <- unique(break_intervals$ColonyID)
-    SL <- levels(break_intervals$Site); GL <- levels(break_intervals$Genotype)
-    site_out <- matrix(NA_real_, n_boot, length(SL), dimnames = list(NULL, SL))
-    geno_out <- matrix(NA_real_, n_boot, length(GL), dimnames = list(NULL, GL))
-    tle_out  <- rep(NA_real_, n_boot)
-    for (b in seq_len(n_boot)) {
-      take <- sample(ids, length(ids), replace = TRUE)
-      idx  <- unlist(lapply(take, function(i) which(break_intervals$ColonyID == i)))
-      db   <- break_intervals[idx, , drop = FALSE]
-      db$BootID <- factor(rep(seq_along(take),
-                              times = sapply(take, function(i)
-                                sum(break_intervals$ColonyID == i))))
-      fit <- try(coxme(form_boot, data = db), silent = TRUE)
-      if (inherits(fit, "try-error")) next
-      re <- ranef(fit)
-      site_out[b, names(re$Site)]     <- as.numeric(re$Site)
-      geno_out[b, names(re$Genotype)] <- as.numeric(re$Genotype)
-      tle_out[b] <- fixef(fit)[["T0_TLE"]]
-    }
-    saveRDS(list(site = site_out, geno = geno_out, tle = tle_out,
-                 n_boot = n_boot, seed = 1), "boot_cache.rds")
-  } else {
-    stop("boot_cache.rds not found. Copy the cached bootstrap into the repo ",
-         "root, or rerun with REGEN_BOOT=1 (~70 min).")
-  }
+  stop("boot_cache.rds not found. Run boot_and_table.R first (~30 s): it fits the ",
+       "200 colony-resample bootstrap (seed 1) and writes boot_cache.rds plus the CI csvs.")
 }
 cache <- readRDS("boot_cache.rds")
 stopifnot(cache$seed == 1, cache$n_boot == 200)
@@ -180,13 +156,33 @@ cat("  Figure2_revised.png written\n")
 
 ###############################################################################
 ## 3. Figure 5 pipeline (verbatim) + surface-area scaling (revised primary)
+##    Survival inputs use the R1.4-corrected dataset (r14_survival.R) so the
+##    projection is consistent with the revised survival analysis.
 ###############################################################################
 cat("== Figure 5 ==\n")
+Sys.setenv(R14_REPORT = "0")
+source("r14_survival.R")
+corr_surv <- build("wyatt", drop_na_breaktype = FALSE) %>%
+  mutate(HadPrimary = !is.na(SimplifiedBreakType) &
+                      SimplifiedBreakType == "Primary_Branch")
 run_verbatim(xrange("# 1. Classify colonies by primary break status",
                     'cat("  Reduction:', to_off = 0L),
              "projection pipeline (volume scaling)")
-reduction_vol <- reduction          # volume-scaling sensitivity value
 n_volfit <- nrow(vol_data)
+
+## overwrite the projection's survival inputs with the corrected dataset
+surv_nb_corr <- summary(survfit(Surv(TimeToEvent, Event) ~ 1,
+                        data = corr_surv %>% filter(!HadPrimary)),
+                        times = spawn_months)$surv
+surv_pb_corr <- summary(survfit(Surv(TimeToEvent, Event) ~ 1,
+                        data = corr_surv %>% filter(HadPrimary)),
+                        times = spawn_months)$surv
+projected <- projected %>%
+  mutate(surv_nobreak = surv_nb_corr, surv_break = surv_pb_corr,
+         contrib_nobreak = surv_nobreak * fec_nobreak,
+         contrib_break   = surv_break   * fec_break)
+reduction_vol <- round((1 - sum(projected$contrib_break) /
+                            sum(projected$contrib_nobreak)) * 100, 1)
 
 ## Revised primary: surface-area scaling (responses R1.13 / R2.15).
 ## TLE -> SA allometry pooled over the same photogrammetry assessments:
@@ -231,15 +227,119 @@ ggsave("Figure5_revised.png", fig_combined, width = 15, height = 5, dpi = 300, b
 cat("  Figure5_revised.png written\n")
 
 ###############################################################################
-## 4. Figure 3 gate
+## 4. Figure 3 (survival) under the R1.4-settled coding
 ###############################################################################
-cat("\n== Figure 3: NOT generated ==\n",
-    "  Gated on R1.4 (post-death primary-break records; field verification\n",
-    "  pending). The survival-panel HR is one of: 3.06 (lifetime coding, as\n",
-    "  published), 1.83 (anomalous records excluded), 6.02 (time-varying).\n",
-    "  Once R1.4 resolves, add the survival analogue of Panel A (site modes\n",
-    "  from the survival coxme) + the break-type panel under the settled\n",
-    "  coding, mirroring this script's Figure 2 construction.\n", sep = "")
+cat("== Figure 3 ==\n")
+## Corrected survival dataset: post-death breakage records excluded, Big Pine 8
+## primary break at T6 (photo review), E. Sambo 16 lost to follow-up at T3.
+## Single source of truth: r14_survival.R (see R14_data_changelog.md, Table S19).
+Sys.setenv(R14_REPORT = "0")
+source("r14_survival.R")
+
+survival_dataset <- build("wyatt", drop_na_breaktype = FALSE)
+survival_dataset$Site     <- relevel(survival_dataset$Site, ref = "Marker 32")
+survival_dataset$Genotype <- relevel(survival_dataset$Genotype, ref = "50")
+survival_dataset_with_breaktype <- survival_dataset %>%
+  filter(!is.na(SimplifiedBreakType))
+
+coxme_surv <- coxme(Surv(TimeToEvent, Event) ~ SimplifiedBreakType +
+                      (1 | Genotype) + (1 | Site),
+                    data = survival_dataset_with_breaktype)
+sb  <- fixef(coxme_surv); sse <- sqrt(diag(vcov(coxme_surv)))
+iP  <- which(names(sb) == "SimplifiedBreakTypePrimary_Branch")
+iS  <- which(names(sb) == "SimplifiedBreakTypeSecondary_Or_Other")
+svc <- VarCorr(coxme_surv)
+s_geno_sd <- sqrt(as.numeric(svc$Genotype)); s_site_sd <- sqrt(as.numeric(svc$Site))
+m_sng <- coxme(Surv(TimeToEvent, Event) ~ SimplifiedBreakType + (1 | Site),
+               data = survival_dataset_with_breaktype)
+s_geno_chi <- 2 * (coxme_surv$loglik["Integrated"] - m_sng$loglik["Integrated"])
+s_geno_p   <- 0.5 * pchisq(max(s_geno_chi, 0), 1, lower.tail = FALSE)
+cat(sprintf("  coxme survival: Primary HR %.2f (%.2f-%.2f) p %.4f | n %d events %d\n",
+            exp(sb[iP]), exp(sb[iP]-1.96*sse[iP]), exp(sb[iP]+1.96*sse[iP]),
+            2*pnorm(-abs(sb[iP]/sse[iP])),
+            nrow(survival_dataset_with_breaktype),
+            sum(survival_dataset_with_breaktype$Event)))
+
+## validation: the same machinery reproduces the as-submitted coding exactly
+val <- build("submitted")
+val_m <- coxme(Surv(TimeToEvent, Event) ~ SimplifiedBreakType +
+                 (1 | Genotype) + (1 | Site), data = val)
+vb <- fixef(val_m); vse <- sqrt(diag(vcov(val_m)))
+vP <- which(names(vb) == "SimplifiedBreakTypePrimary_Branch")
+
+## survival bootstrap (site conditional modes; colony resampling, seed 1, n 200)
+if (!file.exists("surv_boot_cache.rds")) {
+  cat("  surv_boot_cache.rds absent - regenerating (~2 min)...\n")
+  set.seed(1); n_boot <- 200
+  SLv <- levels(survival_dataset_with_breaktype$Site)
+  sb_site <- matrix(NA_real_, n_boot, length(SLv), dimnames = list(NULL, SLv))
+  for (b in seq_len(n_boot)) {
+    db <- survival_dataset_with_breaktype[
+      sample(nrow(survival_dataset_with_breaktype), replace = TRUE), ]
+    fit <- try(suppressWarnings(
+      coxme(Surv(TimeToEvent, Event) ~ SimplifiedBreakType +
+              (1 | Genotype) + (1 | Site), data = db)), silent = TRUE)
+    if (inherits(fit, "try-error")) next
+    re <- ranef(fit)$Site
+    sb_site[b, names(re)] <- as.numeric(re)
+  }
+  saveRDS(list(site = sb_site, n_boot = n_boot, seed = 1), "surv_boot_cache.rds")
+}
+scache <- readRDS("surv_boot_cache.rds")
+stopifnot(scache$seed == 1, scache$n_boot == 200)
+s_site_ci <- data.frame(
+  Site     = colnames(scache$site),
+  HR_lower = exp(apply(scache$site, 2, quantile, 0.025, na.rm = TRUE)),
+  HR_upper = exp(apply(scache$site, 2, quantile, 0.975, na.rm = TRUE)))
+
+## Panel A: break-type fixed effects (Wald) + site modes (bootstrap), mirroring
+## Figure 2's Panel A construction; genotype in the annotation.
+run_verbatim(xrange("# STEP 1: Define color palettes", "# STEP 2:"),
+             "Figure 3 palettes")
+s_modes <- data.frame(Site = names(ranef(coxme_surv)$Site),
+                      HR = exp(as.numeric(ranef(coxme_surv)$Site))) %>%
+  left_join(s_site_ci, by = "Site")
+s_sitecol <- setNames(colorRampPalette(c("#03045e", "#caf0f8"))(9),
+                      s_modes$Site[order(-s_modes$HR)])
+panelA3_df <- s_modes %>%
+  transmute(Term = Site, HR, Lower = HR_lower, Upper = HR_upper,
+            Col = s_sitecol[Site]) %>%
+  bind_rows(data.frame(
+    Term  = c("Primary break", "Secondary/other break"),
+    HR    = exp(c(sb[iP], sb[iS])),
+    Lower = exp(c(sb[iP] - 1.96*sse[iP], sb[iS] - 1.96*sse[iS])),
+    Upper = exp(c(sb[iP] + 1.96*sse[iP], sb[iS] + 1.96*sse[iS])),
+    Col   = unname(break_type_colors[c("Primary_Branch", "Secondary_Or_Other")]))) %>%
+  arrange(HR) %>% mutate(Term = factor(Term, levels = Term))
+panelA3 <- ggplot(panelA3_df, aes(x = HR, y = Term)) +
+  geom_point(aes(color = Col), size = 3) +
+  geom_errorbarh(aes(xmin = Lower, xmax = Upper, color = Col), height = 0.2) +
+  geom_vline(xintercept = 1, linetype = "dashed") +
+  scale_color_identity() + scale_x_log10() +
+  annotate("text", x = min(panelA3_df$Lower), y = nrow(panelA3_df) - 0.05,
+           label = sprintf("Genotype: SD = %.3f, p = %.2f", s_geno_sd, s_geno_p),
+           size = 3.2, hjust = 0, vjust = 1, color = "gray30", fontface = "italic") +
+  xlab("Hazard ratio (log scale)") + ylab("") +
+  ggtitle("A. Break-Type and Site Effects (Mixed Model)") +
+  theme_minimal(base_size = 11) +
+  theme(panel.grid.major = element_blank(), panel.grid.minor = element_blank(),
+        panel.border = element_rect(color = "gray70", fill = NA, linewidth = 0.5),
+        axis.text = element_text(size = 11), axis.title = element_text(size = 12),
+        plot.title = element_text(size = 13, face = "bold"),
+        panel.background = element_rect(fill = "white", color = NA),
+        plot.background = element_rect(fill = "white", color = NA))
+
+## Panels B-D: original repo code VERBATIM on the corrected dataset
+run_verbatim(xrange("# STEP 3: Create Kaplan-Meier curves", "# C. By Site"),
+             "Panel B (KM genotype)")
+run_verbatim(xrange("# C. By Site", "# D. By Break Type"), "Panel C (KM site)")
+run_verbatim(xrange("# D. By Break Type", "# STEP 4: Combine"),
+             "Panel D (KM break type)")
+
+fig3 <- plot_grid(panelA3, plot_km_genotype, plot_km_site, plot_km_simplified,
+                  ncol = 2, nrow = 2, align = "none")
+ggsave("Figure3_revised.png", fig3, width = 12, height = 10, dpi = 300, bg = "white")
+cat("  Figure3_revised.png written\n")
 
 ###############################################################################
 ## 5. Reproduction check
@@ -281,10 +381,25 @@ chk("coi colonies",        nrow(coi),       263, TN)
 chk("vol allometry int",   coef(vol_fit)[1], 0.52, T2)
 chk("vol allometry slope", coef(vol_fit)[2], 0.82, T2)
 chk("SA allometry n",      nrow(sa_alo),    1007, TN)   # the handoff's "1,007 obs" is the SA fit; V fit has 1,004
-chk("reduction SA (~55)",  reduction_sa,      55, 0.75)
-chk("reduction vol (~56)", reduction_vol,     56, 0.75)
+chk("reduction SA (~52)",  reduction_sa,      52, 0.75)
+chk("reduction vol (~54)", reduction_vol,     54, 0.75)
 chk("Figure2 PNG exists",  as.numeric(file.exists("Figure2_revised.png")), 1, TN)
 chk("Figure5 PNG exists",  as.numeric(file.exists("Figure5_revised.png")), 1, TN)
+
+## Figure 3 / R1.4 (targets: Table S19 codings (a) validation and (b) primary)
+chk("surv as-submitted n",      nrow(val),                258,   TN)
+chk("surv as-submitted events", sum(val$Event),            96,   TN)
+chk("surv as-submitted HR",     exp(vb[vP]),                3.06, T2)
+chk("surv as-submitted CI lo",  exp(vb[vP]-1.96*vse[vP]),   1.41, T2)
+chk("surv as-submitted CI hi",  exp(vb[vP]+1.96*vse[vP]),   6.65, 0.011)
+chk("surv corrected n",         nrow(survival_dataset_with_breaktype), 259, TN)
+chk("surv corrected events",    sum(survival_dataset_with_breaktype$Event), 95, TN)
+chk("surv corrected HR",        exp(sb[iP]),                1.97, T2)
+chk("surv corrected CI lo",     exp(sb[iP]-1.96*sse[iP]),   1.01, T2)
+chk("surv corrected CI hi",     exp(sb[iP]+1.96*sse[iP]),   3.84, 0.011)
+chk("surv corrected p",         2*pnorm(-abs(sb[iP]/sse[iP])), 0.045, 0.002)
+chk("surv boot reps ok",        sum(rowSums(!is.na(scache$site)) > 0), 200, 10)
+chk("Figure3 PNG exists",  as.numeric(file.exists("Figure3_revised.png")), 1, TN)
 
 cat(sprintf("\n%d / %d checks passed.\n", CHECK_PASS, CHECK_N))
 if (CHECK_PASS < CHECK_N) quit(status = 1)
