@@ -1,5 +1,9 @@
 # Reproductive Trade-offs in Caribbean Corals
 
+Data and analysis code for:
+
+**Vinton, A. C., He, C., Zdziebko, D., Million, W. C., Cunning, R., Bartels, E., Greenfield, E. B., Krediet, C. J., & Kenkel, C. D.** Reproductive Trade-offs in Caribbean Corals: Plasticity Accelerates While Fragmentation Delays Reproductive Development. *In revision, Marine Ecology Progress Series.*
+
 ## Files
 
 **Data**
