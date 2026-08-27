@@ -111,6 +111,7 @@ cat("== Figure 2 panels ==\n")
 run_verbatim(xrange("# Define color palettes", "# PANEL A: Forest Plot"),
              "palettes")
 run_verbatim(xrange("# PANEL B:", "# PANEL D:"), "Panels B + C")
+s6a_panel <- km_genotype + ggtitle("A. Time to First Breakage by Genotype")
 panelD <- xrange("# PANEL D:", "# Combine all plots into a panel")
 ## swap the fixed-effects coxph coefficient for the mixed-model estimate:
 panelD <- sub('coef(recurrent_cox)["T0_TLE"]', "me_coef", panelD, fixed = TRUE)
@@ -140,7 +141,7 @@ panelA <- ggplot(panelA_df, aes(x = HR, y = Term)) +
            label = sprintf("Genotype: SD = %.3f, p = %.2f", geno_sd, geno_p),
            size = 3.2, hjust = 1, color = "gray30", fontface = "italic") +
   xlab("Hazard ratio (log scale)") + ylab("") +
-  ggtitle("A. Site and Initial-Size Effects (Mixed Model)") +
+  ggtitle("A. Site and Initial-Size Effects") +
   theme_minimal(base_size = 11) +
   theme(panel.grid.major = element_blank(), panel.grid.minor = element_blank(),
         panel.border = element_rect(color = "gray70", fill = NA, linewidth = 0.5),
@@ -149,9 +150,12 @@ panelA <- ggplot(panelA_df, aes(x = HR, y = Term)) +
         panel.background = element_rect(fill = "white", color = NA),
         plot.background = element_rect(fill = "white", color = NA))
 
-fig2 <- plot_grid(panelA, km_genotype, km_site, t0_tle_plot,
-                  ncol = 2, nrow = 2, align = "none")
-ggsave("Figure2_revised.png", fig2, width = 12, height = 10, dpi = 300, bg = "white")
+## genotype KM moved to the supplement (Fig S6): genotype is ns in the
+## mixed model, so the main figure keeps only site + initial-size effects
+km_site_b     <- km_site + ggtitle("B. Time to First Breakage by Site")
+t0_tle_plot_c <- t0_tle_plot + ggtitle("C. Effect of Initial Size on Breakage Risk")
+fig2 <- plot_grid(panelA, km_site_b, t0_tle_plot_c, ncol = 3, align = "none")
+ggsave("Figure2_revised.png", fig2, width = 17, height = 5.6, dpi = 300, bg = "white")
 cat("  Figure2_revised.png written\n")
 
 ###############################################################################
@@ -336,10 +340,21 @@ run_verbatim(xrange("# C. By Site", "# D. By Break Type"), "Panel C (KM site)")
 run_verbatim(xrange("# D. By Break Type", "# STEP 4: Combine"),
              "Panel D (KM break type)")
 
-fig3 <- plot_grid(panelA3, plot_km_genotype, plot_km_site, plot_km_simplified,
-                  ncol = 2, nrow = 2, align = "none")
-ggsave("Figure3_revised.png", fig3, width = 12, height = 10, dpi = 300, bg = "white")
+## genotype and site KM panels moved to the supplement (Fig S6): the
+## mixed model finds only break type significant, so the main figure keeps
+## the forest + break-type survival curves (per C. Kenkel review)
+plot_km_simplified_b <- plot_km_simplified + ggtitle("B. Survival by Break Type")
+fig3 <- plot_grid(panelA3, plot_km_simplified_b, ncol = 2, align = "none")
+ggsave("Figure3_revised.png", fig3, width = 13, height = 5.6, dpi = 300, bg = "white")
 cat("  Figure3_revised.png written\n")
+
+## Supplementary Figure S6: descriptive KM curves relocated from Figs 2-3
+s6a <- s6a_panel
+s6b <- plot_km_genotype  + ggtitle("B. Survival by Genotype")
+s6c <- plot_km_site      + ggtitle("C. Survival by Site")
+figS6 <- plot_grid(s6a, s6b, s6c, ncol = 3, align = "none")
+ggsave("Figure_S6_km_curves.png", figS6, width = 17, height = 5.6, dpi = 300, bg = "white")
+cat("  Figure_S6_km_curves.png written\n")
 
 ###############################################################################
 ## 5. Reproduction check
