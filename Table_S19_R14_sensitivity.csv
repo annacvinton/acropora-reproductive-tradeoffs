@@ -1,5 +1,0 @@
-"Coding","n","Events","Primary_n","HR","CI_low","CI_high","p","Description"
-"(a) As originally submitted",258,96,195,3.06,1.41,6.65,0.0046,"All breakage records retained regardless of visit date, including those logged after a colony's death record."
-"(b) Corrected (primary analysis)",259,95,192,1.97,1.01,3.84,0.045,"Post-death breakage records excluded; Big Pine 8 primary break retained at T6 on photographic review; E. Sambo 16 coded lost to follow-up at T3 (puck absent from substrate), consistent with the dataset's missing-colony convention; Big Pine 25 censored alive at T24 and EDR 30 death corrected to T15 per field data-entry notes."
-"(c) Corrected, E. Sambo 16 as recorded",259,96,192,1.81,0.96,3.43,0.068,"As (b), but E. Sambo 16 retains its field mortality record (dead at T6)."
-"(d) Blanket post-death exclusion",258,96,191,1.83,0.96,3.46,0.065,"All post-death breakage records excluded without photographic review; Big Pine 8 becomes unclassifiable and is dropped."
