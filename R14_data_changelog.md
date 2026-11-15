@@ -15,7 +15,7 @@ the `1C` label was written at T9 instead. Total linear extension corroborates
 the T6 timing: 23.735 cm at T3 → 0.519 cm at T6.
 *Effect:* retains the colony in the analysis. Without the correction its
 breakage pattern is unclassifiable and the colony is dropped entirely — see
-coding (d) in Table S19.
+coding (d) in the survival-coding sensitivity table (survival_coding_sensitivity.csv).
 
 ## Analysis rule applied (source records retained unchanged)
 
@@ -47,7 +47,7 @@ consistency with that convention. This is the one discretionary call in
 the R1.4 review and it is not neutral with respect to the headline result:
 the primary analysis gives HR 1.97 (p = 0.045), while retaining the field
 record as written gives HR 1.81 (p = 0.068). Both are reported in Table
-S19 (codings b and c) so the dependence is explicit.
+the survival-coding sensitivity table (codings b and c) so the dependence is explicit.
 
 **EDR Tag 30 — death time corrected from T6 to T15 (field data-entry
 notes).** Recorded dead at T6, alive at T9 and T12, dead at T15. The field

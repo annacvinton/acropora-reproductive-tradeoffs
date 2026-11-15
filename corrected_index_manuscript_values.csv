@@ -1,0 +1,23 @@
+"quantity","value"
+"index SD (survival cohort)",0.1564
+"index median",1.016
+"exposure OR per SD",1.1583
+"exposure p",0.3287
+"post-break HR per SD",0.8143
+"post-break p",0.2402
+"interaction LRT chi2 (df 1)",1.1793
+"interaction LRT p",0.2775
+"site x size LRT chi2 (df 8)",7.6188
+"site x size LRT p",0.4716
+"main-effects: primary-break HR",0.464
+"main-effects: initial-size HR",1.1231
+"main-effects: plasticity HR per SD",0.8785
+"main-effects: plasticity p",0.3215
+"main-effects: Marker 32 HR",6.916
+"main-effects: EDR HR",4.0275
+"main-effects: LRT chi2 (df 11)",56.3971
+"main-effects: concordance",0.7788
+"main-effects: n",178
+"main-effects: events",76
+"survival break-type x plasticity LR chi2 (df 2)",0.9901
+"survival break-type x plasticity p",0.6095

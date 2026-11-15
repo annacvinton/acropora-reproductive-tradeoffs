@@ -1,0 +1,4 @@
+"Model","Response","n_intervals","n_colonies","SAV_beta","SAV_SE","z","LRT_p"
+"absolute growth (cm/month) ~ ramet SA:V + log TLE0 + period + RE","growth",615,221,-0.241,0.2238,-1.08,0.285
+"relative growth (log ratio/month) ~ ramet SA:V + log TLE0 + period + RE","rgr",615,221,-0.038,0.0113,-3.36,0.000879
+"absolute growth ~ ramet SA:V + published plasticity index + ...","growth",615,221,-0.2659,0.2193,-1.21,0.228

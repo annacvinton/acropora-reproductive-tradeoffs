@@ -28,5 +28,5 @@ tab <- rbind(
   row_for(build("lifetime"), "(d) Blanket post-death exclusion",
     "All post-death breakage records excluded without photographic review; Big Pine 8 becomes unclassifiable and is dropped."))
 
-write.csv(tab, "Table_S19_R14_sensitivity.csv", row.names = FALSE)
+write.csv(tab, "survival_coding_sensitivity.csv", row.names = FALSE)
 print(tab[, 1:8], row.names = FALSE)

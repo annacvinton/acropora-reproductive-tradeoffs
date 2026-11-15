@@ -85,7 +85,7 @@ build <- function(rule = c("submitted","lifetime","wyatt"),
         # Coded as lost to follow-up (censored at T3, last confirmed alive),
         # consistent with the dataset's "M" convention applied to the 35
         # colonies coded missing. The as-recorded alternative (death at T6)
-        # is reported as a sensitivity variant in Table S19. The 1C logged
+        # is reported as a sensitivity variant in survival_coding_sensitivity.csv. The 1C logged
         # at T9 is excluded either way (no colony present).
         event <- 0L
         tte   <- 3

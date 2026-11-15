@@ -16,7 +16,7 @@
 ##     primary specification per responses R1.13/R2.15), with the
 ##     volume-scaling result retained as the sensitivity value.
 ##   - Figure 3 (survival): generated under the R1.4-settled coding
-##     (r14_survival.R; see R14_data_changelog.md and Table S19). Panel A
+##     (r14_survival.R; see R14_data_changelog.md and survival_coding_sensitivity.csv). Panel A
 ##     REPLACED by the mixed-model break-type fixed effects (Wald CIs) and
 ##     site conditional modes (95% percentile bootstrap intervals,
 ##     surv_boot_cache.rds, seed 1, n 200; regenerated if absent, ~2 min);
@@ -61,6 +61,14 @@ xrange <- function(from_pat, to_pat, from_off = 0L, to_off = -1L) {
   stopifnot(!is.na(i), !is.na(j))
   SRC[(i + from_off):(j + to_off)]
 }
+
+## journal legibility (round-2 editorial request): enlarge all text in every panel
+bigger <- theme(text = element_text(size = 15), axis.text = element_text(size = 13),
+                axis.title = element_text(size = 15), plot.title = element_text(size = 16, face = "bold"),
+                legend.text = element_text(size = 13), legend.title = element_text(size = 14),
+                strip.text = element_text(size = 14),
+                plot.caption = element_text(size = 12, face = "italic", hjust = 1))
+
 run_verbatim <- function(lines, label) {
   cat(sprintf("  [verbatim: %s | %d lines]\n", label, length(lines)))
   eval(parse(text = paste(lines, collapse = "\n")), envir = globalenv())
@@ -137,9 +145,7 @@ panelA <- ggplot(panelA_df, aes(x = HR, y = Term)) +
   geom_errorbarh(aes(xmin = Lower, xmax = Upper, color = Col), height = 0.2) +
   geom_vline(xintercept = 1, linetype = "dashed") +
   scale_color_identity() + scale_x_log10() +
-  annotate("text", x = max(panelA_df$Upper), y = 1,
-           label = sprintf("Genotype: SD = %.3f, p = %.2f", geno_sd, geno_p),
-           size = 3.2, hjust = 1, color = "gray30", fontface = "italic") +
+  labs(caption = sprintf("Genotype: SD = %.3f, p = %.2f", geno_sd, geno_p)) +
   xlab("Hazard ratio (log scale)") + ylab("") +
   ggtitle("A. Site and Initial-Size Effects") +
   theme_minimal(base_size = 11) +
@@ -153,9 +159,9 @@ panelA <- ggplot(panelA_df, aes(x = HR, y = Term)) +
 ## genotype KM moved to the supplement (Fig S6): genotype is ns in the
 ## mixed model, so the main figure keeps only site + initial-size effects
 km_site_b     <- km_site + ggtitle("B. Time to First Breakage by Site")
-t0_tle_plot_c <- t0_tle_plot + ggtitle("C. Effect of Initial Size on Breakage Risk")
-fig2 <- plot_grid(panelA, km_site_b, t0_tle_plot_c, ncol = 3, align = "none")
-ggsave("Figure2_revised.png", fig2, width = 17, height = 5.6, dpi = 300, bg = "white")
+t0_tle_plot_c <- t0_tle_plot + ggtitle("C. Initial Size and Breakage Risk")
+fig2 <- plot_grid(panelA + bigger, km_site_b + bigger, t0_tle_plot_c + bigger, ncol = 3, align = "none")
+ggsave("Figure2_revised.png", fig2, width = 19, height = 6, dpi = 300, bg = "white")
 cat("  Figure2_revised.png written\n")
 
 ###############################################################################
@@ -226,8 +232,19 @@ fig5_panels <- sub('label = paste0(round((1 - total_b / total_nb) * 100), "% red
                    'label = paste0(sprintf("%.1f", (1 - total_b / total_nb) * 100), "% reduction")',
                    fig5_panels, fixed = TRUE)
 stopifnot(any(grepl("%.1f", fig5_panels, fixed = TRUE)))
+## journal legibility: enlarge the fixed-size text annotations and the
+## reduction label, shorten panel titles so they fit at the larger font
+fig5_panels <- gsub('size = 2.8, color = "#9d4edd"', 'size = 4.6, color = "#9d4edd"', fig5_panels, fixed = TRUE)
+fig5_panels <- gsub('size = 2.8, color = "#240046"', 'size = 4.6, color = "#240046"', fig5_panels, fixed = TRUE)
+fig5_panels <- gsub('size = 2.3, color = "darkgreen"', 'size = 4.0, color = "darkgreen"', fig5_panels, fixed = TRUE)
+fig5_panels <- gsub('"B. Reproductive contribution per spawn"', '"B. Contribution per spawn"', fig5_panels, fixed = TRUE)
+fig5_panels <- gsub('"C. Expected lifetime reproductive output"', '"C. Expected lifetime output"', fig5_panels, fixed = TRUE)
+fig5_panels <- gsub('size = 3.5, color = "gray30", fontface = "italic"', 'size = 5.5, color = "gray30", fontface = "italic"', fig5_panels, fixed = TRUE)
 run_verbatim(fig5_panels, "Figure 5 panels (SA-scaled)")
-ggsave("Figure5_revised.png", fig_combined, width = 15, height = 5, dpi = 300, bg = "white")
+legend_fix <- theme(legend.text = element_text(size = 13, margin = margin(r = 14)), legend.key.width = unit(1.4, "cm"), legend.spacing.x = unit(8, "pt"))
+fig_combined <- plot_grid(p_size + bigger + legend_fix, p_contrib + bigger + legend_fix, p_cumul + bigger + legend_fix, nrow = 1,
+                          rel_widths = c(1, 0.9, 1))
+ggsave("Figure5_revised.png", fig_combined, width = 17, height = 5.6, dpi = 300, bg = "white")
 cat("  Figure5_revised.png written\n")
 
 ###############################################################################
@@ -236,7 +253,7 @@ cat("  Figure5_revised.png written\n")
 cat("== Figure 3 ==\n")
 ## Corrected survival dataset: post-death breakage records excluded, Big Pine 8
 ## primary break at T6 (photo review), E. Sambo 16 lost to follow-up at T3.
-## Single source of truth: r14_survival.R (see R14_data_changelog.md, Table S19).
+## Single source of truth: r14_survival.R (see R14_data_changelog.md, survival_coding_sensitivity.csv).
 Sys.setenv(R14_REPORT = "0")
 source("r14_survival.R")
 
@@ -320,11 +337,9 @@ panelA3 <- ggplot(panelA3_df, aes(x = HR, y = Term)) +
   geom_errorbarh(aes(xmin = Lower, xmax = Upper, color = Col), height = 0.2) +
   geom_vline(xintercept = 1, linetype = "dashed") +
   scale_color_identity() + scale_x_log10() +
-  annotate("text", x = min(panelA3_df$Lower), y = nrow(panelA3_df) - 0.05,
-           label = sprintf("Genotype: SD = %.3f, p = %.2f", s_geno_sd, s_geno_p),
-           size = 3.2, hjust = 0, vjust = 1, color = "gray30", fontface = "italic") +
+  labs(caption = sprintf("Genotype: SD = %.3f, p = %.2f", s_geno_sd, s_geno_p)) +
   xlab("Hazard ratio (log scale)") + ylab("") +
-  ggtitle("A. Break-Type and Site Effects (Mixed Model)") +
+  ggtitle("A. Break-Type and Site Effects") +
   theme_minimal(base_size = 11) +
   theme(panel.grid.major = element_blank(), panel.grid.minor = element_blank(),
         panel.border = element_rect(color = "gray70", fill = NA, linewidth = 0.5),
@@ -344,16 +359,16 @@ run_verbatim(xrange("# D. By Break Type", "# STEP 4: Combine"),
 ## mixed model finds only break type significant, so the main figure keeps
 ## the forest + break-type survival curves (per C. Kenkel review)
 plot_km_simplified_b <- plot_km_simplified + ggtitle("B. Survival by Break Type")
-fig3 <- plot_grid(panelA3, plot_km_simplified_b, ncol = 2, align = "none")
-ggsave("Figure3_revised.png", fig3, width = 13, height = 5.6, dpi = 300, bg = "white")
+fig3 <- plot_grid(panelA3 + bigger, plot_km_simplified_b + bigger, ncol = 2, align = "none")
+ggsave("Figure3_revised.png", fig3, width = 15, height = 6, dpi = 300, bg = "white")
 cat("  Figure3_revised.png written\n")
 
 ## Supplementary Figure S6: descriptive KM curves relocated from Figs 2-3
 s6a <- s6a_panel
 s6b <- plot_km_genotype  + ggtitle("B. Survival by Genotype")
 s6c <- plot_km_site      + ggtitle("C. Survival by Site")
-figS6 <- plot_grid(s6a, s6b, s6c, ncol = 3, align = "none")
-ggsave("Figure_S6_km_curves.png", figS6, width = 17, height = 5.6, dpi = 300, bg = "white")
+figS6 <- plot_grid(s6a + bigger, s6b + bigger, s6c + bigger, ncol = 3, align = "none")
+ggsave("Figure_S6_km_curves.png", figS6, width = 19, height = 6, dpi = 300, bg = "white")
 cat("  Figure_S6_km_curves.png written\n")
 
 ###############################################################################
@@ -401,7 +416,7 @@ chk("reduction vol (~54)", reduction_vol,     54, 0.75)
 chk("Figure2 PNG exists",  as.numeric(file.exists("Figure2_revised.png")), 1, TN)
 chk("Figure5 PNG exists",  as.numeric(file.exists("Figure5_revised.png")), 1, TN)
 
-## Figure 3 / R1.4 (targets: Table S19 codings (a) validation and (b) primary)
+## Figure 3 / R1.4 (targets: survival-coding table codings (a) validation and (b) primary)
 chk("surv as-submitted n",      nrow(val),                258,   TN)
 chk("surv as-submitted events", sum(val$Event),            96,   TN)
 chk("surv as-submitted HR",     exp(vb[vP]),                3.06, T2)

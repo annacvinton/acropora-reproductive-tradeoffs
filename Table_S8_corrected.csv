@@ -1,0 +1,7 @@
+"Group","SimplifiedBreakType","N","Deaths","Mortality_pct"
+"High","No_Break",15,2,13.3
+"High","Primary_Branch",80,36,45
+"High","Secondary_Or_Other",10,0,0
+"Low","No_Break",32,8,25
+"Low","Primary_Branch",112,48,42.9
+"Low","Secondary_Or_Other",10,1,10
