@@ -4,9 +4,9 @@
 ## Reproduces the plasticity products of the major revision of MEPS-2026-05-036
 ## (Vinton et al., Acropora cervicornis reproductive trade-offs):
 ##
-##   - Table S16  Random-slope (genotype x environment) tests of SA:V
+##   - Table S12  Random-slope (genotype x environment) tests of SA:V
 ##                plasticity, 2 windows x 2 environmental-index constructions
-##   - Table S17  Sensitivity suite for the plasticity-maturation analyses
+##   - Table S13  Sensitivity suite for the plasticity-maturation analyses
 ##                (single metrics, elevation, initial size, site-stratified
 ##                model, initial-size x plasticity interaction, correlations,
 ##                genotype-level permutation tests)
@@ -17,7 +17,7 @@
 ##   The maturity dataset construction (maturity_corals -> break_patterns ->
 ##   maturity_summary -> maturity_analysis_clean) is reproduced VERBATIM from
 ##   Coral_data_analysis.R (approx. lines 927-1150). The SA:V long data,
-##   environmental indices, Table S16 tests, permutation machinery, and
+##   environmental indices, Table S12 tests, permutation machinery, and
 ##   Figure S5 are revision-added products.
 ##
 ## Environment (validated):
@@ -35,7 +35,7 @@
 ##
 ## Notes on estimation choices (all identified by exact reproduction of the
 ## published values; see the reproduction-check block at the end):
-##   * Table S16 models are fit by MAXIMUM LIKELIHOOD (REML = FALSE):
+##   * Table S12 models are fit by MAXIMUM LIKELIHOOD (REML = FALSE):
 ##       SAV ~ env + (1 + env | Genotype) + (1 | Colony),
 ##     Colony = interaction(Site, Tag). The random-slope LRT compares against
 ##     SAV ~ env + (1 | Genotype) + (1 | Colony); p-values use the boundary
@@ -45,10 +45,10 @@
 ##   * "Standard" environmental index = mean ramet SA:V per Site x Time cell
 ##     (focal observation included). "Leave-one-out" = the same cell mean with
 ##     the focal observation excluded: (sum - SAV_i) / (n - 1).
-##   * The Table S17 initial-size x plasticity row uses the ORIGINALLY
+##   * The Table S13 initial-size x plasticity row uses the ORIGINALLY
 ##     SUBMITTED fixed-effects coxph specification of the full maturity model
 ##     (Site + T0_TLE + HadPrimaryBreak + metric + Site:T0_TLE +
-##     T0_TLE:metric), per Coral_data_analysis.R; all other S17 rows are coxme
+##     T0_TLE:metric), per Coral_data_analysis.R; all other Table S13 rows are coxme
 ##     with a site random intercept on the post-primary-break subset.
 ##   * Permutation tests permute the genotype -> plasticity assignment: the
 ##     genotype-level (T6, T9, T12) Plas_SAtoV constants are reassigned among
@@ -82,7 +82,7 @@ Data <- read.csv("acropora_cervicornis_monitoring_2018_2021_pub.csv",
                  header = TRUE, sep = ",")
 
 ###############################################################################
-## 1. SA:V long data (revision-added; basis of Table S16 and Figure S5)
+## 1. SA:V long data (revision-added; basis of Table S12 and Figure S5)
 ###############################################################################
 sav_long <- Data %>%
   select(Site, Tag, Genotype, matches("^T\\d+_SA$"), matches("^T\\d+_V$")) %>%
@@ -213,15 +213,15 @@ cat(sprintf("maturity dataset: n = %d (%d events) | post-primary-break: n = %d (
             nrow(dd), sum(dd$Event), nrow(pb), sum(pb$Event)))
 
 ###############################################################################
-## 3. Table S16 -- random genotype-slope tests of SA:V plasticity
+## 3. Table S12 -- random genotype-slope tests of SA:V plasticity
 ###############################################################################
-cat("== Table S16: random-slope tests ==\n")
+cat("== Table S12: random-slope tests ==\n")
 
-s16_base <- function(tmin) sav_long %>%
+rs_base <- function(tmin) sav_long %>%
   filter(Time >= tmin, Time <= 12, V > 0.1) %>%
   mutate(SAV = SA / V, Colony = interaction(Site, Tag))
 
-s16_env <- function(d, loo) {
+rs_env <- function(d, loo) {
   if (!loo) d %>% group_by(Site, Time) %>% mutate(env = mean(SAV)) %>% ungroup()
   else      d %>% group_by(Site, Time) %>%
               mutate(env = (sum(SAV) - SAV) / (n() - 1)) %>% ungroup()
@@ -247,8 +247,8 @@ bestfit <- function(form, d) {
 p_mix <- function(x) 0.5 * (pchisq(x, 1, lower.tail = FALSE) +
                             pchisq(x, 2, lower.tail = FALSE))
 
-s16_row <- function(tmin, loo) {
-  d    <- s16_env(s16_base(tmin), loo)
+rs_row <- function(tmin, loo) {
+  d    <- rs_env(rs_base(tmin), loo)
   full <- bestfit(SAV ~ env + (1 + env | Genotype) + (1 | Colony), d)
   red  <- bestfit(SAV ~ env + (1 | Genotype) + (1 | Colony), d)
   chi  <- as.numeric(2 * (logLik(full) - logLik(red)))
@@ -258,16 +258,16 @@ s16_row <- function(tmin, loo) {
        chi = chi, p = p_mix(chi))
 }
 
-S16 <- list(t3_std = s16_row(3, FALSE), t3_loo = s16_row(3, TRUE),
-            t6_std = s16_row(6, FALSE), t6_loo = s16_row(6, TRUE))
-for (nm in names(S16)) with(S16[[nm]], cat(sprintf(
+rs_tests <- list(t3_std = rs_row(3, FALSE), t3_loo = rs_row(3, TRUE),
+            t6_std = rs_row(6, FALSE), t6_loo = rs_row(6, TRUE))
+for (nm in names(rs_tests)) with(rs_tests[[nm]], cat(sprintf(
   "  %-7s n %4d  mean slope %6.3f  slope SD %6.3f  chi2 %6.3f  p %6.3f\n",
   nm, n, slope, sd, chi, p)))
 
 ###############################################################################
-## 4. Table S17 -- deterministic rows
+## 4. Table S13 -- deterministic rows
 ###############################################################################
-cat("\n== Table S17: sensitivity suite ==\n")
+cat("\n== Table S13: sensitivity suite ==\n")
 
 ## 4a. single plasticity metrics, post-break subset, coxme with site RI
 coxme_row <- function(d, rhs, term) {
@@ -401,7 +401,7 @@ cat(sprintf("  T0 x Plas_SAtoV genotype-perm p = %.4f   (%.0f s)\n",
 ###############################################################################
 ## 6. Figure S5 -- reaction norms
 ###############################################################################
-d5 <- s16_env(s16_base(6), loo = FALSE)
+d5 <- rs_env(rs_base(6), loo = FALSE)
 n_above <- sum(d5$SAV > 9)
 ylo <- floor(min(d5$SAV) * 10) / 10
 p5 <- ggplot(d5, aes(env, SAV, color = Genotype)) +
@@ -430,55 +430,55 @@ chk <- function(name, value, target, tol) {
 }
 T3 <- 0.0011; T2 <- 0.006; TN <- 0.5   # 3-dp / 2-dp / integer tolerances
 
-with(S16$t3_std, { chk("S16 T3-12 std n",     n,     832,   TN)
-                   chk("S16 T3-12 std slope", slope, 0.792, T3)
-                   chk("S16 T3-12 std SD",    sd,    0.233, T3)
-                   chk("S16 T3-12 std chi2",  chi,   4.974, T3)
-                   chk("S16 T3-12 std p",     p,     0.054, T3) })
-with(S16$t3_loo, { chk("S16 T3-12 LOO SD",    sd,    0.165, T3)
-                   chk("S16 T3-12 LOO chi2",  chi,   2.023, T3)
-                   chk("S16 T3-12 LOO p",     p,     0.259, T3) })
-with(S16$t6_std, { chk("S16 T6-12 std n",     n,     622,   TN)
-                   chk("S16 T6-12 std slope", slope, 0.643, T3)
-                   chk("S16 T6-12 std SD",    sd,    0.362, T3)
-                   chk("S16 T6-12 std chi2",  chi,   5.80,  T2)
-                   chk("S16 T6-12 std p",     p,     0.036, T3) })
-with(S16$t6_loo, { chk("S16 T6-12 LOO slope", slope, 0.347, T3)
-                   chk("S16 T6-12 LOO SD",    sd,    0.194, T3)
-                   chk("S16 T6-12 LOO chi2",  chi,   1.00,  T2)
-                   chk("S16 T6-12 LOO p",     p,     0.462, T3) })
+with(rs_tests$t3_std, { chk("S12 T3-12 std n",     n,     832,   TN)
+                        chk("S12 T3-12 std slope", slope, 0.792, T3)
+                        chk("S12 T3-12 std SD",    sd,    0.233, T3)
+                        chk("S12 T3-12 std chi2",  chi,   4.974, T3)
+                        chk("S12 T3-12 std p",     p,     0.054, T3) })
+with(rs_tests$t3_loo, { chk("S12 T3-12 LOO SD",    sd,    0.165, T3)
+                        chk("S12 T3-12 LOO chi2",  chi,   2.023, T3)
+                        chk("S12 T3-12 LOO p",     p,     0.259, T3) })
+with(rs_tests$t6_std, { chk("S12 T6-12 std n",     n,     622,   TN)
+                        chk("S12 T6-12 std slope", slope, 0.643, T3)
+                        chk("S12 T6-12 std SD",    sd,    0.362, T3)
+                        chk("S12 T6-12 std chi2",  chi,   5.80,  T2)
+                        chk("S12 T6-12 std p",     p,     0.036, T3) })
+with(rs_tests$t6_loo, { chk("S12 T6-12 LOO slope", slope, 0.347, T3)
+                        chk("S12 T6-12 LOO SD",    sd,    0.194, T3)
+                        chk("S12 T6-12 LOO chi2",  chi,   1.00,  T2)
+                        chk("S12 T6-12 LOO p",     p,     0.462, T3) })
 
 chk("maturity n",        nrow(dd),      178, TN)
 chk("maturity events",   sum(dd$Event),  76, TN)
 chk("post-break n",      nrow(pb),      121, TN)
 chk("post-break events", sum(pb$Event),  43, TN)
 
-chk("S17 SAtoV HR", r_satov["hr"], 1.63, T2); chk("S17 SAtoV lo", r_satov["lo"], 1.01, T2)
-chk("S17 SAtoV hi", r_satov["hi"], 2.62, T2); chk("S17 SAtoV p",  r_satov["p"], 0.046, T3)
-chk("S17 TLE HR", r_tle["hr"], 1.49, T2); chk("S17 TLE lo", r_tle["lo"], 0.91, T2)
-chk("S17 TLE hi", r_tle["hi"], 2.46, T2); chk("S17 TLE p",  r_tle["p"], 0.115, T3)
-chk("S17 SA HR",  r_sa["hr"],  1.39, T2); chk("S17 SA lo",  r_sa["lo"],  0.82, T2)
-chk("S17 SA hi",  r_sa["hi"],  2.34, T2); chk("S17 SA p",   r_sa["p"],  0.217, T3)
-chk("S17 V HR",   r_v["hr"],   1.43, T2); chk("S17 V lo",   r_v["lo"],   0.78, T2)
-chk("S17 V hi",   r_v["hi"],   2.62, T2); chk("S17 V p",    r_v["p"],   0.249, T3)
-chk("S17 stratified p", p_strat, 0.108, T3)
-chk("S17 elev HR", r_elev["hr"], 1.37, T2); chk("S17 elev lo", r_elev["lo"], 0.55, T2)
-chk("S17 elev hi", r_elev["hi"], 3.44, T2); chk("S17 elev p",  r_elev["p"], 0.504, T3)
-chk("S17 cor(slope,elev)", cor_slope_elev, 0.17, T2)
-chk("S17 slope|elev HR", r_slel["hr"], 1.59, T2); chk("S17 slope|elev lo", r_slel["lo"], 0.99, T2)
-chk("S17 slope|elev hi", r_slel["hi"], 2.57, T2); chk("S17 slope|elev p",  r_slel["p"], 0.056, T3)
-chk("S17 elev|slope HR", r_slelE["hr"], 1.24, T2); chk("S17 elev|slope p", r_slelE["p"], 0.664, T3)
-chk("S17 slope|T0 HR", r_slt0["hr"], 1.57, T2); chk("S17 slope|T0 p", r_slt0["p"], 0.065, T3)
-chk("S17 T0|slope HR", r_t0["hr"], 1.10, T2);   chk("S17 T0|slope p", r_t0["p"], 0.13, T2)
-chk("S17 int HR",  i_satov["hr"],  0.837, T3); chk("S17 int lo", i_satov["lo"], 0.738, T3)
-chk("S17 int hi",  i_satov["hi"],  0.951, T3); chk("S17 int p",  i_satov["p"],  0.006, T3)
-chk("S17 int LRT", i_satov["lrt"], 7.53,  T2)
-chk("S17 int TLE p", i_tle["p"], 0.373, T3)
-chk("S17 int SA p",  i_sa["p"],  0.741, T3)
-chk("S17 int V p",   i_v["p"],   0.954, T3)
-chk("S17 cor TLE", cor_tle, 0.45, T2)
-chk("S17 cor SA",  cor_sa,  0.34, T2)
-chk("S17 cor V",   cor_v,   0.20, T2)
+chk("S13 SAtoV HR", r_satov["hr"], 1.63, T2); chk("S13 SAtoV lo", r_satov["lo"], 1.01, T2)
+chk("S13 SAtoV hi", r_satov["hi"], 2.62, T2); chk("S13 SAtoV p",  r_satov["p"], 0.046, T3)
+chk("S13 TLE HR", r_tle["hr"], 1.49, T2); chk("S13 TLE lo", r_tle["lo"], 0.91, T2)
+chk("S13 TLE hi", r_tle["hi"], 2.46, T2); chk("S13 TLE p",  r_tle["p"], 0.115, T3)
+chk("S13 SA HR",  r_sa["hr"],  1.39, T2); chk("S13 SA lo",  r_sa["lo"],  0.82, T2)
+chk("S13 SA hi",  r_sa["hi"],  2.34, T2); chk("S13 SA p",   r_sa["p"],  0.217, T3)
+chk("S13 V HR",   r_v["hr"],   1.43, T2); chk("S13 V lo",   r_v["lo"],   0.78, T2)
+chk("S13 V hi",   r_v["hi"],   2.62, T2); chk("S13 V p",    r_v["p"],   0.249, T3)
+chk("S13 stratified p", p_strat, 0.108, T3)
+chk("S13 elev HR", r_elev["hr"], 1.37, T2); chk("S13 elev lo", r_elev["lo"], 0.55, T2)
+chk("S13 elev hi", r_elev["hi"], 3.44, T2); chk("S13 elev p",  r_elev["p"], 0.504, T3)
+chk("S13 cor(slope,elev)", cor_slope_elev, 0.17, T2)
+chk("S13 slope|elev HR", r_slel["hr"], 1.59, T2); chk("S13 slope|elev lo", r_slel["lo"], 0.99, T2)
+chk("S13 slope|elev hi", r_slel["hi"], 2.57, T2); chk("S13 slope|elev p",  r_slel["p"], 0.056, T3)
+chk("S13 elev|slope HR", r_slelE["hr"], 1.24, T2); chk("S13 elev|slope p", r_slelE["p"], 0.664, T3)
+chk("S13 slope|T0 HR", r_slt0["hr"], 1.57, T2); chk("S13 slope|T0 p", r_slt0["p"], 0.065, T3)
+chk("S13 T0|slope HR", r_t0["hr"], 1.10, T2);   chk("S13 T0|slope p", r_t0["p"], 0.13, T2)
+chk("S13 int HR",  i_satov["hr"],  0.837, T3); chk("S13 int lo", i_satov["lo"], 0.738, T3)
+chk("S13 int hi",  i_satov["hi"],  0.951, T3); chk("S13 int p",  i_satov["p"],  0.006, T3)
+chk("S13 int LRT", i_satov["lrt"], 7.53,  T2)
+chk("S13 int TLE p", i_tle["p"], 0.373, T3)
+chk("S13 int SA p",  i_sa["p"],  0.741, T3)
+chk("S13 int V p",   i_v["p"],   0.954, T3)
+chk("S13 cor TLE", cor_tle, 0.45, T2)
+chk("S13 cor SA",  cor_sa,  0.34, T2)
+chk("S13 cor V",   cor_v,   0.20, T2)
 chk("FigS5 n",       nrow(d5), 622, TN)
 chk("FigS5 obs > 9", n_above,    4, TN)
 

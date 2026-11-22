@@ -7,28 +7,34 @@
 #   cervicornis (MEPS-2026-05-036, revision 1)
 #
 # Reproduces:
-#   * Supplementary Table S18 (mixed-effects Cox model summaries)
+#   * Supplementary Table S14 (mixed-effects Cox model summaries), breakage
+#     rows
 #   * Results, breakage: site-structured risk (boundary LRT p = 3.7e-6),
 #     genotype and genotype x site components unsupported, initial-size HR
-#   * Results, survival: primary-branch break HR = 3.06 (p = 0.005);
-#     genotype, site, and genotype x site components unsupported
+#   * Survival under the breakage coding as originally submitted (258
+#     colonies; primary-branch break HR = 3.06, p = 0.005), which is coding
+#     (a) of survival_coding_sensitivity.csv. The survival results reported
+#     in the resubmission use the corrected dataset (r14_survival.R; 259
+#     colonies, HR = 1.97); they and the survival rows of Table S14 are
+#     reproduced by revision_06_manuscript_values.R.
 #   * Omnibus block tests of the fixed-effect parameterization
 #     (drop-one likelihood-ratio tests)
 #   * Site conditional modes annotated in Figures 2A / 3A
 #
 # Companion to Coral_data_analysis.R (originally submitted fixed-effects
-# analyses, retained as Supplementary Tables S4/S6/S9). Breakage data
-# preparation is copied verbatim from that script (source line ranges
-# noted) so both parameterizations are fit to identical data.
+# analyses; its recurrent-breakage model is shown as Supplementary Table
+# S5). Breakage data preparation is copied verbatim from that script
+# (source line ranges noted) so both parameterizations are fit to
+# identical data.
 #
 # SURVIVAL CENSORING, REVISED: the originally submitted script censored
 # every surviving colony at month 42 (the final assessment time)
 # regardless of when it was last actually assessed. The revised survival
 # analyses censor each surviving colony at its last assessment observed
 # alive; death times are unchanged (first assessment recorded dead).
-# This is the construction underlying Supplementary Table S18 and the
+# This is the construction underlying Supplementary Table S14 and the
 # revised Results. The originally submitted construction remains in
-# Coral_data_analysis.R and Supplementary Tables S4/S6.
+# Coral_data_analysis.R.
 #
 # Input:    acropora_cervicornis_monitoring_2018_2021_pub.csv
 # Output:   console summaries; a reproduction check against the published
@@ -437,7 +443,7 @@ ft_break <- fixef_table(mix_break)
 ft_surv  <- fixef_table(mix_surv)
 modes    <- exp(coxme::ranef(mix_break)$Site)
 
-cat("\n=== TABLE S18 (COMPUTED): VARIANCE COMPONENTS ===\n")
+cat("\n=== TABLE S14 (COMPUTED): VARIANCE COMPONENTS (survival rows: as-submitted coding) ===\n")
 cat(sprintf("  Breakage  Genotype        SD = %.4f   LRT chisq = %.4f   p = %.3g\n",
             re_sd(mix_break, "Genotype"), lrt_bG["chisq"], lrt_bG["p"]))
 cat(sprintf("  Breakage  Site            SD = %.4f   LRT chisq = %.3f    p = %.3g\n",
@@ -452,11 +458,11 @@ cat(sprintf("  Survival  Site            SD = %.4f   LRT chisq = %.4f   p = %.3g
 cat(sprintf("  Survival  Genotype x Site LRT chisq = %.4f   p = %.3g\n",
             lrt_sGxS["chisq"], lrt_sGxS["p"]))
 
-cat("\n=== TABLE S18 (COMPUTED): FIXED COVARIATES ===\n")
+cat("\n=== TABLE S14 (COMPUTED): FIXED COVARIATES (survival rows: as-submitted coding) ===\n")
 print(ft_break, digits = 4)
 print(ft_surv, digits = 4)
 
-cat("\n=== TABLE S18 (COMPUTED): OMNIBUS DROP-ONE LRTs, FIXED PARAMETERIZATION ===\n")
+cat("\n=== TABLE S14 (COMPUTED): OMNIBUS DROP-ONE LRTs, FIXED PARAMETERIZATION (survival rows: as-submitted coding) ===\n")
 cat(sprintf("  Breakage  Genotype (df %d)  chisq = %.3f   p = %.3g\n",
             omni_bG["df"], omni_bG["chisq"], omni_bG["p"]))
 cat(sprintf("  Breakage  Site     (df %d)  chisq = %.3f   p = %.3g\n",
@@ -471,7 +477,9 @@ print(round(modes, 3))
 
 ################################################################################
 # SECTION 6: REPRODUCTION CHECK AGAINST PUBLISHED VALUES
-# Published values from Supplementary Table S18 and the revised Results.
+# Published values: breakage rows of Supplementary Table S14 and the Results.
+# Survival targets are those of the as-submitted coding (see header); the
+# corrected-dataset survival values are checked in revision_06.
 # Tolerances are half a unit in the last published decimal place.
 ################################################################################
 

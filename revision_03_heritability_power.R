@@ -5,7 +5,7 @@
 ## MEPS-2026-05-036 (Vinton et al., Acropora cervicornis reproductive
 ## trade-offs):
 ##
-##   - Table S15  Per-genotype raw breakage rates with Clopper-Pearson
+##   - Table S11  Per-genotype raw breakage rates with Clopper-Pearson
 ##                exact binomial 95% CIs
 ##   - Broad-sense heritability: breakage (liability scale) and SA:V
 ##                morphology, with parametric-bootstrap CIs
@@ -21,7 +21,7 @@
 ##
 ## Notes on specifications (identified by exact reproduction; see the
 ## reproduction-check block at the end):
-##   * Table S15 uses the died-or-reached-T42 cohort (n = 263 colonies), on
+##   * Table S11 uses the died-or-reached-T42 cohort (n = 263 colonies), on
 ##     which the minimum genotype rate is 73.1% (Genotype 50) as stated in
 ##     the manuscript. On all 267 colonies the same minimum is 70.4% -- the
 ##     source of an earlier manuscript-text discrepancy, resolved in favor
@@ -81,10 +81,10 @@ cohort <- Data[died | hasT42, ]          # died-or-reached-T42, n = 263
 cat(sprintf("colonies: all %d | died-or-T42 cohort %d\n\n", nrow(Data), nrow(cohort)))
 
 ###############################################################################
-## 2. Table S15 -- per-genotype raw breakage rates (Clopper-Pearson 95% CI)
+## 2. Table S11 -- per-genotype raw breakage rates (Clopper-Pearson 95% CI)
 ###############################################################################
-cat("== Table S15: per-genotype breakage rates (died-or-T42 cohort) ==\n")
-s15 <- cohort %>%
+cat("== Table S11: per-genotype breakage rates (died-or-T42 cohort) ==\n")
+gbr <- cohort %>%
   group_by(Genotype) %>%
   summarize(n = n(), broke = sum(HadBreak), .groups = "drop") %>%
   rowwise() %>%
@@ -92,27 +92,27 @@ s15 <- cohort %>%
          ci_lo = binom.test(broke, n)$conf.int[1],
          ci_hi = binom.test(broke, n)$conf.int[2]) %>%
   ungroup() %>% arrange(rate)
-for (i in seq_len(nrow(s15))) with(s15[i, ], cat(sprintf(
+for (i in seq_len(nrow(gbr))) with(gbr[i, ], cat(sprintf(
   "  Genotype %-3s n %2d  broke %2d  rate %5.1f%%  (95%% CI %5.1f-%5.1f%%)\n",
   Genotype, n, broke, 100 * rate, 100 * ci_lo, 100 * ci_hi)))
-s15_min_rate <- min(s15$rate)
-s15_all_n <- sum(s15$n); s15_all_broke <- sum(s15$broke)
-s15_all_rate <- s15_all_broke / s15_all_n
-s15_all_ci <- binom.test(s15_all_broke, s15_all_n)$conf.int
+gbr_min_rate <- min(gbr$rate)
+gbr_all_n <- sum(gbr$n); gbr_all_broke <- sum(gbr$broke)
+gbr_all_rate <- gbr_all_broke / gbr_all_n
+gbr_all_ci <- binom.test(gbr_all_broke, gbr_all_n)$conf.int
 cat(sprintf("  All          n %d broke %d  rate %5.1f%%  (95%% CI %5.1f-%5.1f%%)\n",
-            s15_all_n, s15_all_broke, 100 * s15_all_rate,
-            100 * s15_all_ci[1], 100 * s15_all_ci[2]))
-## initial-size context reported with S15: genotype means of T0_TLE + ANOVA
+            gbr_all_n, gbr_all_broke, 100 * gbr_all_rate,
+            100 * gbr_all_ci[1], 100 * gbr_all_ci[2]))
+## initial-size context reported with Table S11: genotype means of T0_TLE + ANOVA
 tle_means <- cohort %>% group_by(Genotype) %>%
   summarize(m = mean(T0_TLE), .groups = "drop")
 tle_aov_p <- anova(lm(T0_TLE ~ factor(Genotype), data = cohort))$`Pr(>F)`[1]
 cat(sprintf("  initial TLE genotype means %.1f-%.1f cm; ANOVA p = %.2g\n",
             min(tle_means$m), max(tle_means$m), tle_aov_p))
 ## all-267 contrast (source of the earlier 70.4% figure in draft text)
-s15_all_min <- Data %>% group_by(Genotype) %>%
+gbr_all_min <- Data %>% group_by(Genotype) %>%
   summarize(r = sum(HadBreak) / n(), .groups = "drop") %>% pull(r) %>% min()
 cat(sprintf("  minimum rate: %.1f%% (all-267 contrast: %.1f%%)\n\n",
-            100 * s15_min_rate, 100 * s15_all_min))
+            100 * gbr_min_rate, 100 * gbr_all_min))
 
 ###############################################################################
 ## 3. Breakage heritability (liability scale)
@@ -226,23 +226,23 @@ chk <- function(name, value, target, tol) {
 T3 <- 0.0011; T2 <- 0.006; TN <- 0.5
 
 chk("cohort n",                 nrow(cohort),      263,   TN)
-chk("S15 rows",                 nrow(s15),          10,   TN)
-chk("S15 min rate (cohort)",    s15_min_rate,    0.731,   T3)
-chk("S15 min rate (all-267)",   s15_all_min,     0.704,   T3)
-## full published S15 rows (GITHUB_HANDOFF verified targets)
-s15_targets <- c("36" = 0.741, "1" = 0.769, "50" = 0.731, "3" = 0.889,
+chk("S11 rows",                 nrow(gbr),          10,   TN)
+chk("S11 min rate (cohort)",    gbr_min_rate,    0.731,   T3)
+chk("S11 min rate (all-267)",   gbr_all_min,     0.704,   T3)
+## full published Table S11 rows (GITHUB_HANDOFF verified targets)
+gbr_targets <- c("36" = 0.741, "1" = 0.769, "50" = 0.731, "3" = 0.889,
                  "44" = 0.815, "7" = 0.885, "31" = 0.846, "13" = 1.000,
                  "62" = 0.760, "41" = 0.923)
-for (g in names(s15_targets))
-  chk(paste0("S15 rate genotype ", g),
-      s15$rate[match(g, as.character(s15$Genotype))], s15_targets[[g]], T3)
-chk("S15 All broke",            s15_all_broke,     220,   TN)
-chk("S15 All rate",             s15_all_rate,    0.837,   T3)
-chk("S15 All CI lo",            s15_all_ci[1],   0.786,   T3)
-chk("S15 All CI hi",            s15_all_ci[2],   0.879,   T3)
-chk("S15 TLE means min",        min(tle_means$m),  5.9,   0.05)
-chk("S15 TLE means max",        max(tle_means$m),  9.9,   0.05)
-chk("S15 TLE ANOVA p < 0.001",  as.numeric(tle_aov_p < 0.001), 1, TN)
+for (g in names(gbr_targets))
+  chk(paste0("S11 rate genotype ", g),
+      gbr$rate[match(g, as.character(gbr$Genotype))], gbr_targets[[g]], T3)
+chk("S11 All broke",            gbr_all_broke,     220,   TN)
+chk("S11 All rate",             gbr_all_rate,    0.837,   T3)
+chk("S11 All CI lo",            gbr_all_ci[1],   0.786,   T3)
+chk("S11 All CI hi",            gbr_all_ci[2],   0.879,   T3)
+chk("S11 TLE means min",        min(tle_means$m),  5.9,   0.05)
+chk("S11 TLE means max",        max(tle_means$m),  9.9,   0.05)
+chk("S11 TLE ANOVA p < 0.001",  as.numeric(tle_aov_p < 0.001), 1, TN)
 chk("breakage H2 (site in)",    h2_brk,          0.045,   T3)   # bit-exact at N_BOOT=200
 chk("breakage H2 CI lo",        ci_brk[1],       0.000,   T3)
 chk("breakage H2 CI hi",        ci_brk[2],       0.153,   if (N_BOOT == 200) T3 else 0.03)

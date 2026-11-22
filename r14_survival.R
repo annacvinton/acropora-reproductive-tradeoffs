@@ -41,7 +41,7 @@ build <- function(rule = c("submitted","lifetime","wyatt"),
     brk  <- sapply(TP, function(t) g(r, "Break", t))
     bt   <- sapply(TP, function(t) g(r, "BreakType", t))
 
-    # Canonical censoring (revised analyses / S18): survivors censored at the
+    # Canonical censoring (revised analyses / Table S14): survivors censored at the
     # last assessment observed ALIVE, not the last non-empty record. With
     # trailing "M" (missing) records these differ; only this construction
     # reproduces the published survival numbers (HR 3.06 etc.).

@@ -4,17 +4,20 @@
 ## Round-2 robustness analyses of the plasticity results (MEPS-2026-05-036,
 ## editor and reviewer requests, Oct 2026). Produces:
 ##
-##   Table_S19_plasticity_index_sensitivity.csv
+##   Table_S15_plasticity_index_sensitivity.csv
 ##     Post-break maturation effect and the initial-size x plasticity
 ##     interaction for all four plasticity metrics (TLE, SA, V, SA:V), under
-##     (a) the published index (Million et al. 2022; all ramets) and
+##     (a) the published index (Million et al. 2022; all ramets),
 ##     (b) the index recomputed with the V > 0.1 cm^3 ramet filter already
-##         used for Table S16 / Figure S5.
-##   Table_S20_genotype_level_robustness.csv
-##     Per genotype: published vs recomputed SA:V index, OLS vs median-
+##         used for Table S12, and
+##     (c) the index with that filter plus the SA:V < 9 cap (the corrected
+##         index used in the manuscript and in Figure S5).
+##   Table_S16_genotype_level_robustness.csv
+##     Per genotype: published, recomputed (V > 0.1) and corrected (V > 0.1
+##     and SA:V < 9) SA:V index, OLS vs median-
 ##     regression reaction-norm slope (Fig S5 construction), and the
 ##     leave-one-genotype-out post-break effect (published index).
-##   Table_S21_ramet_SAV_growth.csv
+##   Table_S17_ramet_SAV_growth.csv
 ##     Ramet-level SA:V as a direct predictor of ramet growth (editor's
 ##     geometric hypothesis), mixed models with genotype, site and colony
 ##     random intercepts.
@@ -29,7 +32,7 @@
 ## the published per-assessment values to r >= 0.98 (SA, V, SA:V); TLE
 ## reproduces less exactly (published TLE slopes used a wider ramet set).
 ##
-## Data prep, Table S16 machinery and the Table S17 model helpers are taken
+## Data prep, Table S12 machinery and the Table S13 model helpers are taken
 ## verbatim from revision_02_plasticity.R (everything before its
 ## permutation section). Environment as for the other revision scripts,
 ## plus quantreg. Run: Rscript revision_05_plasticity_robustness.R (~3 min).
@@ -78,7 +81,7 @@ t6 <- Data %>% transmute(Site, Tag, Genotype, TLE = T6_TLE, SA = T6_SA, V = T6_V
 cat("== T6 ramets excluded by the V > 0.1 cm^3 filter ==\n"); print(as.data.frame(t6), digits = 3); cat("\n")
 
 ###############################################################################
-## 2. Table S19: four metrics x two index versions
+## 2. Table S15: four metrics x three index versions
 ###############################################################################
 int_row_d <- function(d, metric) {
   m  <- coxph(subspec(metric), data = d); ia <- paste0("T0_TLE:", metric); s <- summary(m)$coefficients
@@ -86,7 +89,7 @@ int_row_d <- function(d, metric) {
 }
 pbx <- pb %>% mutate(Genotype = as.character(Genotype))
 ddx <- dd %>% mutate(Genotype = as.character(Genotype))
-S19 <- list(); IDX <- list()
+idx_sens <- list(); IDX <- list()
 for (trait in c("TLE", "SA", "V", "SAtoV")) {
   pv <- published(trait)
   for (ver in c("published", "V>0.1", "V>0.1 & SA:V<9")) {
@@ -98,19 +101,19 @@ for (trait in c("TLE", "SA", "V", "SAtoV")) {
     r  <- coxme_row(d1, "idx", "idx")
     ps <- summary(coxph(Surv(TimeToEvent, Event) ~ idx + strata(Site), data = d1))$coefficients["idx", "Pr(>|z|)"]
     i  <- int_row_d(d2, "idx")
-    S19[[length(S19) + 1]] <- data.frame(
+    idx_sens[[length(idx_sens) + 1]] <- data.frame(
       Metric = trait, Index = ver, r_vs_published = round(r_pub, 3),
       PostBreak_HR = round(r[["hr"]], 3), PostBreak_lower = round(r[["lo"]], 3), PostBreak_upper = round(r[["hi"]], 3),
       PostBreak_p = round(r[["p"]], 3), SiteStratified_p = round(ps, 3),
       Interaction_HR = round(i[["hr"]], 3), Interaction_p = round(i[["p"]], 3))
   }
 }
-S19 <- bind_rows(S19)
-write.csv(S19, "Table_S19_plasticity_index_sensitivity.csv", row.names = FALSE)
-cat("== Table S19 ==\n"); print(S19, row.names = FALSE); cat("\n")
+idx_sens <- bind_rows(idx_sens)
+write.csv(idx_sens, "Table_S15_plasticity_index_sensitivity.csv", row.names = FALSE)
+cat("== Table S15 ==\n"); print(idx_sens, row.names = FALSE); cat("\n")
 
 ###############################################################################
-## 3. Table S20: genotype-level robustness
+## 3. Table S16: genotype-level robustness
 ###############################################################################
 ## (a) leave-one-genotype-out, published SA:V index
 loo <- bind_rows(lapply(sort(unique(pbx$Genotype)), function(g) {
@@ -121,26 +124,27 @@ loo <- bind_rows(lapply(sort(unique(pbx$Genotype)), function(g) {
              LOO_Interaction_HR = round(i[["hr"]], 3), LOO_Interaction_p = round(i[["p"]], 3))
 }))
 ## (b) ramet-level pooled reaction norms (former Fig S5 construction): OLS vs median regression
-d6 <- s16_env(s16_base(6), FALSE) %>% mutate(Genotype = as.character(Genotype))
+d6 <- rs_env(rs_base(6), FALSE) %>% mutate(Genotype = as.character(Genotype))
 slopes <- d6 %>% group_by(Genotype) %>%
   summarize(n_ramet_obs = n(), OLS_slope = coef(lm(SAV ~ env))[2],
             Median_regression_slope = coef(rq(SAV ~ env, tau = 0.5))[2], .groups = "drop")
-S20 <- published("SAtoV") %>% rename(Published_SAtoV_index = pub) %>%
+geno_rob <- published("SAtoV") %>% rename(Published_SAtoV_index = pub) %>%
   left_join(IDX[["SAtoV V>0.1"]] %>% select(Genotype, Recomputed_index_V01 = idx), by = "Genotype") %>%
+  left_join(IDX[["SAtoV V>0.1 & SA:V<9"]] %>% select(Genotype, Corrected_index_V01_SAV9 = idx), by = "Genotype") %>%
   left_join(slopes, by = "Genotype") %>% left_join(loo, by = "Genotype") %>%
   mutate(across(where(is.numeric), ~ round(.x, 3))) %>% arrange(desc(Published_SAtoV_index))
-write.csv(S20, "Table_S20_genotype_level_robustness.csv", row.names = FALSE)
-cat("== Table S20 ==\n"); print(S20, row.names = FALSE); cat("\n")
-steep <- S20$Genotype[which.max(S20$OLS_slope)]
+write.csv(geno_rob, "Table_S16_genotype_level_robustness.csv", row.names = FALSE)
+cat("== Table S16 ==\n"); print(geno_rob, row.names = FALSE); cat("\n")
+steep <- geno_rob$Genotype[which.max(geno_rob$OLS_slope)]
 d6x <- filter(d6, Genotype != steep)
 full <- bestfit(SAV ~ env + (1 + env | Genotype) + (1 | Colony), d6x)
 red  <- bestfit(SAV ~ env + (1 | Genotype) + (1 | Colony), d6x)
 chi_x <- as.numeric(2 * (logLik(full) - logLik(red)))
-cat(sprintf("  Table S16 random-slope test (T6-T12 standard): all genotypes chi2 %.2f p %.3f; without genotype %s chi2 %.2f p %.3f\n\n",
-            S16$t6_std$chi, S16$t6_std$p, steep, chi_x, p_mix(chi_x)))
+cat(sprintf("  Table S12 random-slope test (T6-T12 standard): all genotypes chi2 %.2f p %.3f; without genotype %s chi2 %.2f p %.3f\n\n",
+            rs_tests$t6_std$chi, rs_tests$t6_std$p, steep, chi_x, p_mix(chi_x)))
 
 ###############################################################################
-## 4. Table S21: ramet SA:V -> ramet growth (editor's geometric hypothesis)
+## 4. Table S17: ramet SA:V -> ramet growth (editor's geometric hypothesis)
 ###############################################################################
 idx_pub <- published("SAtoV") %>% rename(index = pub)
 gr <- bind_rows(lapply(c(0, 3, 6, 9), function(t0) {
@@ -165,12 +169,12 @@ grow_row <- function(label, response, extra = "") {
              SAV_beta = round(b, 4), SAV_SE = round(se, 4), z = round(b / se, 2),
              LRT_p = signif(anova(red, full)$`Pr(>Chisq)`[2], 3))
 }
-S21 <- bind_rows(
+growth_tab <- bind_rows(
   grow_row("absolute growth (cm/month) ~ ramet SA:V + log TLE0 + period + RE", "growth"),
   grow_row("relative growth (log ratio/month) ~ ramet SA:V + log TLE0 + period + RE", "rgr"),
   grow_row("absolute growth ~ ramet SA:V + published plasticity index + ...", "growth", "+ index"))
-write.csv(S21, "Table_S21_ramet_SAV_growth.csv", row.names = FALSE)
-cat("== Table S21 ==\n"); print(S21, row.names = FALSE); cat("\n")
+write.csv(growth_tab, "Table_S17_ramet_SAV_growth.csv", row.names = FALSE)
+cat("== Table S17 ==\n"); print(growth_tab, row.names = FALSE); cat("\n")
 
 ###############################################################################
 ## 5. Figure S5 regenerated: the covariate as constructed (V > 0.1 cm^3)
@@ -237,7 +241,7 @@ cat(sprintf("  Figure4_revised.png written (main-effects model: %d terms; plasti
 
 ###############################################################################
 ## 5c. Manuscript values under the corrected index (reported in Results and
-##     Tables S8, S12, S13, S14): exposure model, descriptive splits, the
+##     Tables S4, S8, S9, S10): exposure model, descriptive splits, the
 ##     main-effects maturity model, and the survival break-type x plasticity test
 ###############################################################################
 suppressMessages({ library(lme4) })
@@ -250,13 +254,13 @@ sd_idx <- sd(sv$idx); med_idx <- median(sv$idx)
 mexp <- suppressWarnings(glmer(HadPrimary ~ idx + (1 | Site), family = binomial, data = sv))
 be <- fixef(mexp)[["idx"]]; se_e <- sqrt(vcov(mexp)["idx", "idx"])
 exposure <- c(OR_perSD = exp(be * sd_idx), lo = exp((be - 1.96 * se_e) * sd_idx), hi = exp((be + 1.96 * se_e) * sd_idx), p = 2 * pnorm(-abs(be / se_e)))
-S8  <- sv %>% mutate(Group = ifelse(idx > med_idx, "High", "Low")) %>% group_by(Group, SimplifiedBreakType) %>%
+mort_tab <- sv %>% mutate(Group = ifelse(idx > med_idx, "High", "Low")) %>% group_by(Group, SimplifiedBreakType) %>%
   summarize(N = n(), Deaths = sum(Event), Mortality_pct = round(100 * mean(Event), 1), .groups = "drop")
-S12 <- sv %>% mutate(Group = ifelse(idx > med_idx, "High", "Low")) %>% group_by(Group) %>%
+brk_tab <- sv %>% mutate(Group = ifelse(idx > med_idx, "High", "Low")) %>% group_by(Group) %>%
   summarize(N = n(), Any_break = sum(Any), Any_pct = round(100 * mean(Any), 1), Primary = sum(HadPrimary), Primary_pct = round(100 * mean(HadPrimary), 1),
             Secondary = sum(Sec), Secondary_pct = round(100 * mean(Sec), 1), .groups = "drop")
 pbc <- pbx %>% left_join(IDXC %>% select(Genotype, idx), by = "Genotype")
-S13 <- pbc %>% mutate(Group = ifelse(idx > med_idx, "High", "Low")) %>% group_by(Group) %>%
+mat_tab <- pbc %>% mutate(Group = ifelse(idx > med_idx, "High", "Low")) %>% group_by(Group) %>%
   summarize(N = n(), Mature = sum(Event), Mature_pct = round(100 * mean(Event), 1),
             Median_time_to_maturity = median(TimeToEvent[Event == 1]), Mean_time_observed = round(mean(TimeToEvent), 1), .groups = "drop")
 mpb <- coxme(Surv(TimeToEvent, Event) ~ idx + (1 | Site), data = pbc); spb <- summary(mpb)$coefficients
@@ -284,7 +288,9 @@ vals <- data.frame(quantity = c("index SD (survival cohort)", "index median", "e
   sm["SiteMarker 32", "exp(coef)"], sm["SiteEDR", "exp(coef)"], summary(m_main)$logtest[["test"]], summary(m_main)$concordance[[1]], m_main$n, m_main$nevent,
   chi_bt, pchisq(chi_bt, 2, lower.tail = FALSE)), 4))
 write.csv(vals, "corrected_index_manuscript_values.csv", row.names = FALSE)
-write.csv(S8, "Table_S8_corrected.csv", row.names = FALSE); write.csv(S12, "Table_S12_corrected.csv", row.names = FALSE); write.csv(S13, "Table_S13_corrected.csv", row.names = FALSE)
+write.csv(mort_tab, "Table_S4_mortality_by_break_type_and_plasticity.csv", row.names = FALSE)
+write.csv(brk_tab, "Table_S8_breakage_by_plasticity_group.csv", row.names = FALSE)
+write.csv(mat_tab, "Table_S9_maturity_after_primary_break.csv", row.names = FALSE)
 cat("== manuscript values (corrected index) ==\n"); print(vals, row.names = FALSE); cat("\n")
 
 ###############################################################################
@@ -297,7 +303,7 @@ chk <- function(name, value, target, tol) {
   CHECK_N <<- CHECK_N + 1L; CHECK_PASS <<- CHECK_PASS + as.integer(ok)
   cat(sprintf("  [%s] %-52s %9.4f  vs %8.4f\n", if (ok) "PASS" else "FAIL", name, value, target))
 }
-g <- function(m, v) S19 %>% filter(Metric == m, Index == v)
+g <- function(m, v) idx_sens %>% filter(Metric == m, Index == v)
 chk("published SA:V index reproduced (r)",     g("SAtoV","published")$r_vs_published, 0.999, 0.002)
 chk("published SA index reproduced (r)",       g("SA","published")$r_vs_published,    0.989, 0.005)
 chk("published V index reproduced (r)",        g("V","published")$r_vs_published,     0.984, 0.005)
@@ -306,22 +312,25 @@ chk("SA:V published: interaction HR",          g("SAtoV","published")$Interactio
 chk("SA:V V>0.1: post-break HR",               g("SAtoV","V>0.1")$PostBreak_HR,       0.912, 0.01)
 chk("SA:V V>0.1: post-break p",                g("SAtoV","V>0.1")$PostBreak_p,        0.673, 0.01)
 chk("SA:V V>0.1: interaction p",               g("SAtoV","V>0.1")$Interaction_p,      0.884, 0.01)
-chk("no other metric significant (min p)",     min(S19$PostBreak_p[S19$Metric != "SAtoV"]), 0.198, 0.5)
+chk("no other metric significant (min p)",     min(idx_sens$PostBreak_p[idx_sens$Metric != "SAtoV"]), 0.198, 0.5)
 chk("SA:V V>0.1 & SA:V<9: post-break p",        g("SAtoV","V>0.1 & SA:V<9")$PostBreak_p, 0.240, 0.02)
 chk("T6 fragments excluded by filter",         nrow(t6), 3, 0.5)
-chk("genotype 31 published index",             S20$Published_SAtoV_index[S20$Genotype == "31"], 2.147, 0.01)
-chk("genotype 31 recomputed index",            S20$Recomputed_index_V01[S20$Genotype == "31"],  0.853, 0.01)
-chk("genotype 50 recomputed index",            S20$Recomputed_index_V01[S20$Genotype == "50"],  0.659, 0.01)
+chk("genotype 31 published index",             geno_rob$Published_SAtoV_index[geno_rob$Genotype == "31"], 2.147, 0.01)
+chk("genotype 31 recomputed index",            geno_rob$Recomputed_index_V01[geno_rob$Genotype == "31"],  0.853, 0.01)
+chk("genotype 50 recomputed index",            geno_rob$Recomputed_index_V01[geno_rob$Genotype == "50"],  0.659, 0.01)
+idx_corr_s16 <- c("31" = 0.851, "50" = 0.881, "44" = 1.354, "7" = 1.033, "3" = 1.016, "1" = 0.821, "62" = 0.899,
+                  "13" = 1.097, "36" = 1.161, "41" = 1.004)        # corrected index as printed in Table S16
+chk("corrected index vs Table S16 (max |diff|)", max(abs(geno_rob$Corrected_index_V01_SAV9[match(names(idx_corr_s16), geno_rob$Genotype)] - idx_corr_s16)), 0, 0.00051)
 chk("steepest OLS slope is genotype 62",       as.numeric(steep == "62"), 1, 0.5)
-chk("genotype 62 OLS slope",                   S20$OLS_slope[S20$Genotype == "62"], 3.609, 0.01)
-chk("genotype 62 median-regression slope",     S20$Median_regression_slope[S20$Genotype == "62"], 1.050, 0.01)
-chk("LOO drop-62 post-break p",                S20$LOO_PostBreak_p[S20$Genotype == "62"], 0.054, 0.005)
-chk("LOO drop-31 post-break p",                S20$LOO_PostBreak_p[S20$Genotype == "31"], 0.143, 0.005)
-chk("LOO interaction max p",                   max(S20$LOO_Interaction_p), 0.043, 0.005)
-chk("S16 heterogeneity without 62 (p)",        p_mix(chi_x), 0.83, 0.02)
-chk("growth model intervals",                  S21$n_intervals[1], 615, 0.5)
-chk("relative growth ~ SA:V beta",             S21$SAV_beta[2], -0.038, 0.002)
-chk("absolute growth ~ SA:V LRT p (ns)",       S21$LRT_p[1], 0.285, 0.02)
+chk("genotype 62 OLS slope",                   geno_rob$OLS_slope[geno_rob$Genotype == "62"], 3.609, 0.01)
+chk("genotype 62 median-regression slope",     geno_rob$Median_regression_slope[geno_rob$Genotype == "62"], 1.050, 0.01)
+chk("LOO drop-62 post-break p",                geno_rob$LOO_PostBreak_p[geno_rob$Genotype == "62"], 0.054, 0.005)
+chk("LOO drop-31 post-break p",                geno_rob$LOO_PostBreak_p[geno_rob$Genotype == "31"], 0.143, 0.005)
+chk("LOO interaction max p",                   max(geno_rob$LOO_Interaction_p), 0.043, 0.005)
+chk("S12 heterogeneity without 62 (p)",        p_mix(chi_x), 0.83, 0.02)
+chk("growth model intervals",                  growth_tab$n_intervals[1], 615, 0.5)
+chk("relative growth ~ SA:V beta",             growth_tab$SAV_beta[2], -0.038, 0.002)
+chk("absolute growth ~ SA:V LRT p (ns)",       growth_tab$LRT_p[1], 0.285, 0.02)
 chk("Figure S5 written",                       as.numeric(file.exists("Figure_S5_plasticity.png")), 1, 0.5)
 chk("Fig 4 model: 11 terms (no interactions)", length(coef(cox_full_model)), 11, 0.5)
 chk("Fig 4 model: primary-break HR",           exp(coef(cox_full_model)["HadPrimaryBreakTRUE"]), 0.464, 0.005)
@@ -341,9 +350,9 @@ chk("main-effects Marker 32 HR",               sm["SiteMarker 32", "exp(coef)"],
 chk("main-effects EDR HR",                     sm["SiteEDR", "exp(coef)"], 4.03, 0.02)
 chk("main-effects LRT chi2",                   summary(m_main)$logtest[["test"]], 56.40, 0.05)
 chk("main-effects concordance",                summary(m_main)$concordance[[1]], 0.779, 0.002)
-chk("S8 total deaths",                         sum(S8$Deaths), 95, 0.5)
-chk("S12 High primary count",                  S12$Primary[S12$Group == "High"], 80, 0.5)
-chk("S13 High mature pct",                     S13$Mature_pct[S13$Group == "High"], 36.2, 0.05)
+chk("S4 total deaths",                         sum(mort_tab$Deaths), 95, 0.5)
+chk("S8 High primary count",                   brk_tab$Primary[brk_tab$Group == "High"], 80, 0.5)
+chk("S9 High mature pct",                      mat_tab$Mature_pct[mat_tab$Group == "High"], 36.2, 0.05)
 chk("survival BT x plasticity p",              pchisq(chi_bt, 2, lower.tail = FALSE), 0.61, 0.01)
 cat(sprintf("\n%d / %d checks passed.\n", CHECK_PASS, CHECK_N))
 if (CHECK_PASS < CHECK_N) quit(status = 1)

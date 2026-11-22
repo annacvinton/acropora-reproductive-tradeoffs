@@ -46,7 +46,7 @@ as censored by the analysis pipeline; E. Sambo 16 is recoded for
 consistency with that convention. This is the one discretionary call in
 the R1.4 review and it is not neutral with respect to the headline result:
 the primary analysis gives HR 1.97 (p = 0.045), while retaining the field
-record as written gives HR 1.81 (p = 0.068). Both are reported in Table
+record as written gives HR 1.81 (p = 0.068). Both are reported in
 the survival-coding sensitivity table (codings b and c) so the dependence is explicit.
 
 **EDR Tag 30 — death time corrected from T6 to T15 (field data-entry
