@@ -1,8 +1,10 @@
-# Reproductive Trade-offs in Caribbean Corals
+# The demographic price of asexual propagation: fragmentation reduces survival and future reproduction in *Acropora cervicornis*
 
 Data and analysis code for:
 
-**Vinton, A. C., He, C., Zdziebko, D., Million, W. C., Cunning, R., Greenfield, E. B., Krediet, C. J., & Kenkel, C. D.** *In revision, Marine Ecology Progress Series* (MEPS-2026-05-036).
+**Vinton, A. C., He, C., Zdziebko, D., Million, W. C., Cunning, R., Greenfield, E. B., Krediet, C. J., & Kenkel, C. D.** The demographic price of asexual propagation: fragmentation reduces survival and future reproduction in *Acropora cervicornis*. *In revision, Marine Ecology Progress Series* (MEPS-2026-05-036).
+
+Earlier versions of the manuscript, including the bioRxiv preprint (https://doi.org/10.64898/2026.05.14.725203), were titled "Reproductive Trade-offs in Caribbean Corals: Plasticity Accelerates While Fragmentation Delays Reproductive Capacity".
 
 ## Files
 

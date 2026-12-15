@@ -482,6 +482,7 @@ chk("main-effects concordance",                   ms6$concordance[[1]], 0.779, h
 chk("main-effects concordance SE",                ms6$concordance[[2]], 0.030, half(3))
 chk("main-effects LRT chi2 (11 df)",              ms6$logtest[["test"]], 56.40, half(2))
 chk("main-effects LRT df",                        ms6$logtest[["df"]], 11, TN)
+## the text reports this p-value as p < 0.001; the exact value is kept here
 chk("main-effects LRT p (x 1e-8)",                ms6$logtest[["pvalue"]] * 1e8, 4.3, half(1))
 t6 <- tab("Variable | coef | HR | lo | hi | p
 Avg_Plas_SAtoV | -0.130 | 0.878 | 0.680 | 1.135 | 0.321
